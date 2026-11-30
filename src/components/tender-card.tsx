@@ -87,39 +87,36 @@ export function TenderCard({ tender, swipeToIgnore = false }: { tender: Tender; 
           <Text style={[styles.meta, { color: theme.textSecondary }]} numberOfLines={1}>
             {[place, tender.orderTypeName].filter(Boolean).join(' · ')}
           </Text>
+          {/* Termin w kolumnie tekstu, pod danymi zamawiającego — na dole wiersza mylił się z następnym przetargiem. */}
+          <View style={styles.due}>
+            <Text style={[styles.deadline, { color: urgent ? theme.danger : closed ? theme.textSecondary : theme.text }]}>
+              {urgent ? '⏰ ' : ''}
+              {deadline}
+              {date ? <Text style={[styles.date, { color: theme.textSecondary }]}> · {date}</Text> : null}
+            </Text>
+            {tender.isNew ? (
+              <View style={[styles.badge, { backgroundColor: theme.brand }]}>
+                <Text style={[styles.badgeText, { color: theme.onBrand }]}>NOWY</Text>
+              </View>
+            ) : null}
+          </View>
+          {tender.match && tender.match.reasons.length > 0 ? (
+            <View style={styles.reasons}>
+              {tender.match.reasons.slice(0, 3).map((reason) => (
+                <View key={reason} style={[styles.reason, { backgroundColor: theme.brandSoft }]}>
+                  <Text style={[styles.reasonText, { color: theme.brand }]} numberOfLines={1}>
+                    ✓ {reason}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
         </View>
         {tender.isFavorite ? (
           <Text style={[styles.star, { color: theme.warn }]} accessibilityLabel="Ulubiony">
             ★
           </Text>
         ) : null}
-      </View>
-
-      {tender.match && tender.match.reasons.length > 0 ? (
-        <View style={styles.reasons}>
-          {tender.match.reasons.slice(0, 3).map((reason) => (
-            <View key={reason} style={[styles.reason, { backgroundColor: theme.brandSoft }]}>
-              <Text style={[styles.reasonText, { color: theme.brand }]} numberOfLines={1}>
-                ✓ {reason}
-              </Text>
-            </View>
-          ))}
-        </View>
-      ) : null}
-
-      <View style={[styles.footer, { borderTopColor: theme.border }]}>
-        <View style={styles.badges}>
-          {tender.isNew ? (
-            <View style={[styles.badge, { backgroundColor: theme.brand }]}>
-              <Text style={[styles.badgeText, { color: theme.onBrand }]}>NOWY</Text>
-            </View>
-          ) : null}
-        </View>
-        <Text style={[styles.deadline, { color: urgent ? theme.danger : closed ? theme.textSecondary : theme.text }]}>
-          {urgent ? '⏰ ' : ''}
-          {deadline}
-          {date ? <Text style={[styles.date, { color: theme.textSecondary }]}> · {date}</Text> : null}
-        </Text>
       </View>
     </Pressable>
   );
@@ -141,18 +138,17 @@ export function TenderCard({ tender, swipeToIgnore = false }: { tender: Tender; 
 
 const styles = StyleSheet.create({
   // Płaski wiersz na całą szerokość, z linią na dole — pełne tło, żeby zasłaniało pole „Ignoruj”.
-  card: { paddingHorizontal: Spacing.three, paddingVertical: 14, gap: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  card: { paddingHorizontal: Spacing.three, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: 'row', gap: 12 },
   score: { width: 46, height: 46, borderRadius: 23, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center' },
   scoreText: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   body: { flex: 1, gap: 3 },
   title: { fontSize: 16, lineHeight: 21, fontWeight: '600' },
   meta: { fontSize: 14, lineHeight: 19 },
-  reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
   reason: { borderRadius: Radius.pill, paddingHorizontal: 10, paddingVertical: 4, maxWidth: '100%' },
   reasonText: { fontSize: 13, fontWeight: '500' },
-  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 10 },
-  badges: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  due: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 4 },
   badge: { borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
   badgeText: { fontSize: 11, fontWeight: '700', letterSpacing: 0.5 },
   star: { fontSize: 20, lineHeight: 22 },

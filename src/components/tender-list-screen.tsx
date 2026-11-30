@@ -60,6 +60,7 @@ export function TenderListScreen({ title, views }: { title: string; views: ListV
         items={views.map((v) => ({ key: v.view, label: v.label, count: counts?.[v.count] }))}
         selected={view}
         onSelect={setView}
+        fill
       />
       {first && !first.profileReady && view === 'dopasowane' ? (
         <Link href="/firma" asChild>
