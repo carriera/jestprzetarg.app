@@ -58,18 +58,34 @@ base64 -w0 upload-keystore.jks
 2. IAM → Konta usługi → utwórz konto → Klucze → Dodaj klucz JSON. Całą treść pliku wklej do sekretu `PLAY_SERVICE_ACCOUNT_JSON`.
 3. Play Console → **Użytkownicy i uprawnienia** → zaproś adres konta usługi, dostęp do aplikacji Jest Przetarg z uprawnieniem „Wersje: zarządzanie wersjami testowymi i produkcyjnymi”.
 
+## Build lokalny (zalecany)
+
+```bash
+npm run build:android
+```
+
+Wynik: `build/android/jest-przetarg-<wersja>-<versionCode>.aab` — gotowy do wgrania w Play Console. Opcje: `-- --apk` (dodatkowo APK do `adb install`), `-- --test` (okno z treścią błędów JS zamiast zamykania aplikacji).
+
+Wymagania (zainstalowane w katalogu domowym, bez sudo):
+
+- JDK 17 w `~/.local/opt/jdk-17` (Temurin), Android SDK w `~/Android/Sdk` (platforma 37, build-tools 37, NDK 27.1). Inne położenie: zmienne `JAVA_HOME`, `ANDROID_HOME`.
+- Klucz uploadu: `~/.config/jestprzetarg/upload-keystore.jks` i hasła w `~/.config/jestprzetarg/signing.env`. **Zrób kopię zapasową tego katalogu** (menedżer haseł / sejf firmowy). Zgubiony klucz uploadu można wymienić w Play Console, ale trwa to kilka dni.
+- Opcjonalnie `google-services.json` w katalogu projektu (z Firebase) — bez niego build nie ma powiadomień.
+
+`versionCode` = minuty od 1970 r., więc każdy build ma większy numer; workflow na GitHubie liczy go tak samo.
+
 ## 2. Pierwsza wersja (ręcznie)
 
 API Google Play nie przyjmie buildu, dopóki aplikacja nie ma żadnej wersji.
 
-1. Actions → **Android Google Play** → Run workflow (`store` zaznaczone).
-2. Z przebiegu pobierz artefakt `jest-przetarg-N.aab`.
+1. Zbuduj lokalnie (`npm run build:android`) albo uruchom workflow Actions → **Android Google Play** (`store` zaznaczone) i pobierz artefakt.
+2. Weź plik AAB z `build/android/` (albo z artefaktu przebiegu).
 3. Play Console → Testowanie → **Testy wewnętrzne** → Utwórz wersję → wgraj AAB, dodaj testerów (lista adresów e-mail) → udostępnij.
 4. Testerzy instalują aplikację z linku zaproszenia.
 
 Kolejne wersje: workflow z ustawionym `PLAY_SERVICE_ACCOUNT_JSON` sam wyśle AAB na wybraną ścieżkę. Dopóki aplikacja nie przeszła pierwszej publikacji, zostaw stan `draft` i uruchom wersję w Play Console; później można wybierać `completed`.
 
-`versionCode` to numer przebiegu workflow (rośnie sam), `versionName` to `version` z `app.json` (wspólna z iOS).
+`versionCode` to minuty od 1970 r. (rośnie sam), `versionName` to `version` z `app.json` (wspólna z iOS).
 
 ## 3. App Links (link z zaproszenia otwiera aplikację)
 

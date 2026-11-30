@@ -41,12 +41,13 @@
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
     "api:types": "npx --yes openapi-typescript@7 https://jestprzetarg.pl/api/v1/openapi.json -o src/api/schema.d.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:android": "node scripts/build-android.mjs"
   },
   "private": true
 }

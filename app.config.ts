@@ -13,7 +13,9 @@ const BRAND = '#0f5c4a';
  * w Expo Go (bez powiadomień). Ten sam warunek obowiązuje w react-native.config.js.
  */
 export default ({ config }: ConfigContext): ExpoConfig => {
-  const base = config as ExpoConfig;
+  const versionCode = Number(process.env.ANDROID_VERSION_CODE);
+  // versionCode ustawiają buildy do Google Play (scripts/build-android.mjs, android-play.yml) — musi rosnąć.
+  const base = (versionCode > 0 ? { ...config, android: { ...config.android, versionCode } } : config) as ExpoConfig;
   const ios = fs.existsSync(GOOGLE_SERVICES_PLIST);
   const android = fs.existsSync(GOOGLE_SERVICES_JSON);
   const plugins: ExpoConfig['plugins'] = [...(base.plugins ?? []), ['./plugins/with-android-release', { color: BRAND }]];
@@ -34,11 +36,21 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     android: android ? { ...base.android, googleServicesFile: GOOGLE_SERVICES_JSON } : base.android,
     plugins: [
       ...plugins,
-      '@react-native-firebase/app',
-      // Ikona i kolor powiadomień na Androidzie; same zasoby tworzy plugins/with-android-release.js.
-      ['@react-native-firebase/messaging', { android: { notificationIcon: './assets/images/notification-icon.png', notificationColor: BRAND } }],
-      // Firebase 13+ wymaga dynamicznego linkowania frameworków.
-      ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
+      [
+        // Pluginy Firebase działają tylko dla platform z plikiem (inaczej prebuild drugiej platformy się przerywa).
+        './plugins/with-firebase-per-platform',
+        {
+          ios,
+          android,
+          plugins: [
+            '@react-native-firebase/app',
+            // Ikona i kolor powiadomień na Androidzie; same zasoby tworzy plugins/with-android-release.js.
+            ['@react-native-firebase/messaging', { android: { notificationIcon: './assets/images/notification-icon.png', notificationColor: BRAND } }],
+            // Firebase 13+ wymaga dynamicznego linkowania frameworków.
+            ['expo-build-properties', { ios: { useFrameworks: 'dynamic' } }],
+          ],
+        },
+      ],
     ],
   };
 };
