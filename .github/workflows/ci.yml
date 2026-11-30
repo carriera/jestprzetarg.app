@@ -24,3 +24,5 @@ jobs:
       - run: npx eslint .
       - name: Bundle JS for iOS
         run: npx expo export --platform ios --output-dir dist
+      - name: Bundle JS for Android
+        run: npx expo export --platform android --output-dir dist-android

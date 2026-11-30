@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { errorMessage } from '@/api/client';
@@ -10,10 +10,16 @@ import { useTheme } from '@/hooks/use-theme';
 import { parseLoginCode } from '@/lib/login-code';
 import { useSession } from '@/session/session';
 
+// Na iPhonie najpewniejszy jest systemowy Aparat (link z kodu otwiera aplikację). Aparaty Androida różnie obsługują
+// linki `jestprzetarg://`, więc tam główną drogą jest skaner w aplikacji.
+const ANDROID = Platform.OS === 'android';
+
 const STEPS = [
   'Na komputerze zaloguj się na jestprzetarg.pl.',
   'Otwórz zakładkę „Aplikacja mobilna” i kliknij „Pokaż kod QR”.',
-  'Otwórz Aparat w telefonie i skieruj go na kod. Dotknij żółtego linku, który się pojawi — otworzy tę aplikację i zaloguje.',
+  ANDROID
+    ? 'Dotknij „Zeskanuj kod QR” poniżej i skieruj aparat na kod — aplikacja zaloguje Cię od razu.'
+    : 'Otwórz Aparat w telefonie i skieruj go na kod. Dotknij żółtego linku, który się pojawi — otworzy tę aplikację i zaloguje.',
 ];
 
 /**
@@ -49,6 +55,8 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: theme.background }]}>
+      {/* Android (edge-to-edge) nie zmniejsza okna pod klawiaturę; na iOS wystarcza automaticallyAdjustKeyboardInsets. */}
+      <KeyboardAvoidingView style={styles.screen} behavior={ANDROID ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <Text style={[styles.brand, { color: theme.brand }]}>Jest Przetarg</Text>
         <Text style={[styles.lead, { color: theme.textSecondary }]}>
@@ -67,10 +75,16 @@ export default function LoginScreen() {
           ))}
         </Card>
 
-        <Button label="Skaner w aplikacji" variant="outline" onPress={() => router.push('/skanuj')} />
-        <Text style={[styles.hint, { color: theme.textSecondary }]}>
-          Skaner w aplikacji wymaga zgody na aparat. Jeśli telefon o nią nie zapyta, użyj Aparatu jak w kroku 3.
-        </Text>
+        {ANDROID ? (
+          <Button label="Zeskanuj kod QR" onPress={() => router.push('/skanuj')} />
+        ) : (
+          <>
+            <Button label="Skaner w aplikacji" variant="outline" onPress={() => router.push('/skanuj')} />
+            <Text style={[styles.hint, { color: theme.textSecondary }]}>
+              Skaner w aplikacji wymaga zgody na aparat. Jeśli telefon o nią nie zapyta, użyj Aparatu jak w kroku 3.
+            </Text>
+          </>
+        )}
 
         {manual ? (
           <Card style={styles.steps}>
@@ -97,6 +111,7 @@ export default function LoginScreen() {
           Konto zakłada administrator firmy, wysyłając zaproszenie.
         </Text>
       </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

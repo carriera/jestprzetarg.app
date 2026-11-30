@@ -48,14 +48,14 @@ export default function NotificationsScreen() {
   if (permission === 'unavailable') {
     banner = (
       <Notice tone="warn">
-        Powiadomienia nie działają w tej wersji aplikacji (np. w Expo Go). Zainstaluj wersję z TestFlight.
+        Powiadomienia nie działają w tej wersji aplikacji (np. w Expo Go). Zainstaluj aplikację ze sklepu.
       </Notice>
     );
   } else if (permission === 'denied') {
     banner = (
       <Card>
         <Text style={[styles.body, { color: theme.text }]}>
-          Powiadomienia są wyłączone w ustawieniach iPhone’a. Włącz je, aby dostawać informacje o nowych przetargach.
+          Powiadomienia są wyłączone w ustawieniach telefonu. Włącz je, aby dostawać informacje o nowych przetargach.
         </Text>
         <Button label="Otwórz ustawienia" onPress={() => Linking.openSettings()} />
       </Card>

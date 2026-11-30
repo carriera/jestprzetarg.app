@@ -26,13 +26,19 @@ function chunk(type, data) {
   tail.writeUInt32BE(crc(body));
   return Buffer.concat([head, body, tail]);
 }
-function png(size, rgba) {
-  const raw = Buffer.alloc((size * 4 + 1) * size);
-  for (let y = 0; y < size; y++) rgba.copy(raw, y * (size * 4 + 1) + 1, y * size * 4, (y + 1) * size * 4);
+// opaque: zapis 24-bitowy bez kanału alfa (Google Play wymaga go dla grafiki promocyjnej i profilu dewelopera).
+function png(w, rgba, h = w, opaque = false) {
+  const bpp = opaque ? 3 : 4;
+  const raw = Buffer.alloc((w * bpp + 1) * h);
+  for (let y = 0; y < h; y++) {
+    const row = y * (w * bpp + 1) + 1;
+    if (!opaque) rgba.copy(raw, row, y * w * 4, (y + 1) * w * 4);
+    else for (let x = 0; x < w; x++) rgba.copy(raw, row + x * 3, (y * w + x) * 4, (y * w + x) * 4 + 3);
+  }
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
-  ihdr.set([8, 6, 0, 0, 0], 8);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr.set([8, opaque ? 2 : 6, 0, 0, 0], 8);
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk('IHDR', ihdr),
@@ -61,7 +67,7 @@ const check = union(capsule(0.375, 0.6, 0.465, 0.69, 0.031), capsule(0.465, 0.69
  * layers: [kształt, kolor RGB albo null = wytnij do przezroczystości]. scale zmniejsza znak wokół środka
  * (Android wymaga marginesu wokół pierwszego planu ikony).
  */
-function render(size, background, layers, scale = 1) {
+function pixels(size, background, layers, scale = 1) {
   const out = Buffer.alloc(size * size * 4);
   const aa = 1 / size;
   for (let py = 0; py < size; py++) {
@@ -86,14 +92,27 @@ function render(size, background, layers, scale = 1) {
       out.set([Math.round(r), Math.round(g), Math.round(b), Math.round(a * 255)], (py * size + px) * 4);
     }
   }
-  return png(size, out);
+  return out;
 }
+const render = (size, background, layers, scale = 1) => png(size, pixels(size, background, layers, scale));
 
 const mark = [
   [sheet, WHITE],
   [lines, LINE],
   [check, BRAND],
 ];
+/** Prostokątna grafika 24-bitowa: tło w kolorze marki i znak pośrodku (wysokość znaku ~70% wysokości grafiki). */
+function banner(w, h, scale = 1.15) {
+  const out = Buffer.alloc(w * h * 4);
+  const icon = pixels(h, BRAND, mark, scale);
+  const left = Math.floor((w - h) / 2);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) out.set([...BRAND, 255], (y * w + x) * 4);
+    icon.copy(out, (y * w + left) * 4, y * h * 4, (y + 1) * h * 4);
+  }
+  return png(w, out, h, true);
+}
+
 const dir = new URL('../assets/images/', import.meta.url);
 const save = (name, data) => writeFileSync(new URL(name, dir), data);
 
@@ -103,4 +122,9 @@ save('android-icon-foreground.png', render(1024, null, mark, 0.62));
 save('android-icon-background.png', render(1024, BRAND, []));
 save('android-icon-monochrome.png', render(1024, null, [[sheet, WHITE], [lines, null], [check, null]], 0.62));
 save('favicon.png', render(64, BRAND, mark));
+// Mała ikona powiadomień Androida: biały znak na przezroczystym tle (system sam go koloruje).
+save('notification-icon.png', render(96, null, [[sheet, WHITE], [lines, null], [check, null]], 1.25));
+// Grafiki do karty w Google Play (nie trafiają do aplikacji): ikona 512 × 512 i grafika promocyjna 1024 × 500.
+save('../../docs/play/play-icon.png', render(512, BRAND, mark));
+save('../../docs/play/play-feature-graphic.png', banner(1024, 500));
 console.log('Zapisano ikony w assets/images');

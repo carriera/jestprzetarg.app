@@ -1,6 +1,6 @@
 # Jest Przetarg — aplikacja mobilna
 
-Aplikacja iOS (docelowo także Android) dla serwisu [jestprzetarg.pl](https://jestprzetarg.pl). React Native + Expo, TypeScript.
+Aplikacja iOS i Android dla serwisu [jestprzetarg.pl](https://jestprzetarg.pl). React Native + Expo, TypeScript.
 Projekt ekranów i etapy: [PROJEKT.md](PROJEKT.md).
 
 ## Praca lokalna
@@ -20,6 +20,7 @@ Adres API można zmienić zmienną `EXPO_PUBLIC_API_URL` (domyślnie `https://je
 - `CI` — przy każdym pushu: typy, lint, bundlowanie JS (Linux).
 - `iOS TestFlight` — uruchamiany ręcznie: podpisany build na macOS i wysyłka do TestFlight.
   Wymagane sekrety są opisane na początku pliku `.github/workflows/ios-testflight.yml`.
+- `Android Google Play` — uruchamiany ręcznie: podpisany AAB na Linuksie i wysyłka do Google Play. Konfiguracja: [docs/google-play.md](docs/google-play.md).
 
 ## Struktura
 

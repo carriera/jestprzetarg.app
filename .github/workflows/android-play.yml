@@ -1,0 +1,123 @@
+# Buduje podpisaną aplikację Android (AAB) i wysyła ją do Google Play. Uruchamiany ręcznie
+# (Actions → Android Google Play → Run workflow). Działa na Linuksie, więc minuty liczą się zwyczajnie.
+# Plik AAB zawsze trafia też do artefaktów przebiegu — pierwszą wersję trzeba wgrać ręcznie w Play Console
+# (API Google Play nie przyjmie buildu, dopóki aplikacja nie ma żadnej wersji). Instrukcja: docs/google-play.md.
+#
+# Wymagane sekrety repozytorium (Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_BASE64   – klucz uploadu (upload-keystore.jks) zakodowany base64 (base64 -w0 upload-keystore.jks)
+#   ANDROID_KEYSTORE_PASSWORD – hasło magazynu kluczy
+#   ANDROID_KEY_ALIAS         – alias klucza (np. upload)
+#   ANDROID_KEY_PASSWORD      – hasło klucza
+#   GOOGLE_SERVICES_JSON (opcjonalny; bez niego build działa, ale bez powiadomień push) – plik google-services.json
+#                         z Firebase (Android, pakiet pl.jestprzetarg.app) zakodowany base64
+#   PLAY_SERVICE_ACCOUNT_JSON (opcjonalny; bez niego AAB jest tylko w artefaktach) – klucz JSON konta usługi Google Cloud
+#                         z uprawnieniem do wydawania wersji w Play Console (zwykły tekst, nie base64)
+name: Android Google Play
+
+on:
+  workflow_dispatch:
+    inputs:
+      store:
+        description: Wersja do sklepu (bez okna diagnostycznego z treścią błędów)
+        type: boolean
+        default: false
+      track:
+        description: Ścieżka w Google Play
+        type: choice
+        options: [internal, alpha, beta, production]
+        default: internal
+      status:
+        description: Stan wersji (draft = do ręcznego uruchomienia w Play Console; wymagany, dopóki aplikacja nie jest opublikowana)
+        type: choice
+        options: [draft, completed]
+        default: draft
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+
+      - name: Set version code
+        run: |
+          node -e "
+            const fs = require('fs');
+            const c = JSON.parse(fs.readFileSync('app.json', 'utf8'));
+            c.expo.android.versionCode = Number(process.env.GITHUB_RUN_NUMBER);
+            fs.writeFileSync('app.json', JSON.stringify(c, null, 2));
+          "
+
+      - name: Write Firebase config (optional)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" | base64 --decode > google-services.json
+          else
+            echo "::warning::Brak sekretu GOOGLE_SERVICES_JSON — ten build nie będzie miał powiadomień push."
+          fi
+
+      - name: Generate native project
+        run: npx expo prebuild --platform android --clean
+
+      - name: Write upload key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          [ -n "$ANDROID_KEYSTORE_BASE64" ] || { echo "::error::Brak sekretu ANDROID_KEYSTORE_BASE64 (klucz uploadu)"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/keys/upload.jks"
+
+      - name: Build AAB
+        working-directory: android
+        env:
+          # Wersja testowa pokazuje treść niezłapanych błędów JavaScript zamiast się zamykać (src/diagnostics.ts).
+          EXPO_PUBLIC_SHOW_FATAL_ERRORS: ${{ inputs.store && '0' || '1' }}
+          # Podpis kluczem uploadu — odczytywany w android/app/build.gradle (plugins/with-android-release.js).
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/keys/upload.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jest-przetarg-${{ github.run_number }}.aab
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+
+      - name: Check Play upload credentials
+        id: play
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Brak sekretu PLAY_SERVICE_ACCOUNT_JSON — AAB jest tylko w artefaktach przebiegu."
+          fi
+
+      - name: Upload to Google Play
+        if: steps.play.outputs.enabled == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: pl.jestprzetarg.app
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          track: ${{ inputs.track }}
+          status: ${{ inputs.status }}
+
+      - name: Remove key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

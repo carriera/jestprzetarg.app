@@ -53,7 +53,7 @@ export default function ScanScreen() {
     const timer = setTimeout(() => {
       setAsking(false);
       setPermissionInfo(
-        'System nie pokazał okna zgody. Włącz aparat w ustawieniach telefonu albo zeskanuj kod zwykłym aparatem iPhone’a — otworzy aplikację i zaloguje.',
+        'System nie pokazał okna zgody. Włącz aparat w ustawieniach telefonu albo zeskanuj kod zwykłym aparatem telefonu — otworzy aplikację i zaloguje.',
       );
     }, 6000);
     try {
